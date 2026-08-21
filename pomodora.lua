@@ -4,7 +4,9 @@ local obs = obslua
 ----------------------------------------------------------
 -- Configuration Defaults
 ----------------------------------------------------------
-local source_name                   = "PomodoroTimer"
+local timer_source_name                   = "PomodoroTimerCopy"
+local session_source_name           = "PomodoroSession"
+local title_period_source_name      = "PomodoroTitlePeriod"
 local sound_source_name             = "AlertSound"
 local break_bgm_source_name         = "BreakBGM"
 local session_limit_bgm_source_name = "SessionLimitMusic"
@@ -14,12 +16,8 @@ local short_break_minutes    = 10
 local long_break_minutes     = 10
 local session_limit          = 12
 
-local progress_bar_source    = "PomodoroProgressBar"
-local progress_bar_blocks    = 12
-local blink_state            = false
-
 local focus_message              = "Focus Time!"
-local short_break_message        = "Short Break!"
+local short_break_message        = "Pause!"
 local session_limit_reached_message = "Session Limit Reached!"
 
 local fast_mode      = false
@@ -37,47 +35,28 @@ local session_progress_minutes = 0
 ----------------------------------------------------------
 -- Utility: Set Timer Text
 ----------------------------------------------------------
-local function set_timer_text(text)
+local function set_text_by_source_name(text, source_name)
   local src = obs.obs_get_source_by_name(source_name)
   if not src then return end
-  local d = obs.obs_data_create()
-  obs.obs_data_set_string(d, "text", text)
-  obs.obs_source_update(src, d)
-  obs.obs_data_release(d)
+
+  local data = obs.obs_data_create()
+  obs.obs_data_set_string(data, "text", text)
+  obs.obs_source_update(src, data)
+  obs.obs_data_release(data)
   obs.obs_source_release(src)
 end
 
-----------------------------------------------------------
--- Utility: Draw Progress Bar (with blink)
-----------------------------------------------------------
-local function update_minute_progress_bar()
-  local bar_src = obs.obs_get_source_by_name(progress_bar_source)
-  if not bar_src then return end
+local function set_timer_text(text)
+  set_text_by_source_name(text, source_name)
+end
 
-  local d = obs.obs_data_create()
-  local total = focus_duration_minutes
-  local filled = math.min(session_progress_minutes, total)
-  local blocks = progress_bar_blocks
 
-  local per_block = total / blocks
-  local filled_blocks = math.floor(filled / per_block)
-  if filled_blocks > blocks then filled_blocks = blocks end
+local function set_session_text(text)
+  set_text_by_source_name(text, session_source_name)
+end
 
-  local bar = ""
-  for i = 1, blocks do
-    if i <= filled_blocks then
-      bar = bar .. "█"
-    elseif i == filled_blocks + 1 then
-      bar = bar .. (blink_state and "░" or " ")
-    else
-      bar = bar .. "░"
-    end
-  end
-
-  obs.obs_data_set_string(d, "text", bar)
-  obs.obs_source_update(bar_src, d)
-  obs.obs_data_release(d)
-  obs.obs_source_release(bar_src)
+local function set_title_period_text(text)
+  set_text_by_source_name(text, title_period_source_name)
 end
 
 ----------------------------------------------------------
@@ -116,12 +95,6 @@ end
 local function update_timer()
   if not timer_active then return end
 
-  -- blink toggle + redraw
-  blink_state = not blink_state
-  if mode == "focus" then
-    update_minute_progress_bar()
-  end
-
   -- countdown
   time_left = time_left - time_multiplier
 
@@ -139,25 +112,25 @@ local function update_timer()
     if mode == "focus" then
       session_count = session_count + 1
       if session_count >= session_limit then
-        set_timer_text(session_limit_reached_message)
+      	set_title_period_text(session_limit_reached_message)
+      	set_timer_text("")
         timer_active = false
         play_media(session_limit_bgm_source_name)
         return
       else
         mode = "short_break"
         time_left = short_break_minutes * 60
-        set_timer_text(short_break_message)
+        set_title_period_text(short_break_message)
         play_alert_sound()
         play_media(break_bgm_source_name)
         session_progress_minutes = 0
-        update_minute_progress_bar()
       end
     else
       stop_media(break_bgm_source_name)
       play_alert_sound()
       mode = "focus"
       time_left = focus_duration_minutes * 60
-      set_timer_text(focus_message)
+      set_title_period_text(focus_message)
     end
   end
 
@@ -165,12 +138,16 @@ local function update_timer()
   if mode == "focus" then
     local m, s = math.floor(time_left/60), time_left%60
     set_timer_text(string.format(
-      "%s\nSession: %d/%d\n%02d:%02d", -- Made changes here
-      focus_message, session_count+1, session_limit, m, s
+      "%02d:%02d", m, s
+    ))
+    set_title_period_text(focus_message)
+    set_session_text(string.format(
+      "Session: %d/%d", session_count+1, session_limit
     ))
   else
     local m, s = math.floor(time_left/60), time_left%60
-    set_timer_text(string.format("%s\n%02d:%02d", short_break_message, m, s))
+    set_title_period_text(short_break_message)
+    set_timer_text(string.format("%02d:%02d", m, s))
   end
 end
 
@@ -181,7 +158,6 @@ function start_timer()
   if not timer_active then
     time_left = focus_duration_minutes * 60
     session_progress_minutes = 0
-    update_minute_progress_bar()
     timer_active = true
   end
 end
@@ -192,11 +168,13 @@ function stop_timer()
   time_left = focus_duration_minutes * 60
   session_count = 0
   session_progress_minutes = 0
-  update_minute_progress_bar()
   local m, s = focus_duration_minutes, 0
   set_timer_text(string.format(
-    "%s\nSession: 1/%d\n%02d:%02d",
-    focus_message, session_limit, m, s
+    "%02d:%02d", m, s
+  ))
+  set_title_period_text(focus_message)
+  set_session_text(string.format(
+    "Session: 1/%d", session_limit
   ))
 end
 
@@ -209,26 +187,25 @@ local function on_skip_timer_button_clicked()
   if mode == "focus" then
     session_count = session_count + 1
     if session_count >= session_limit then
-      set_timer_text(session_limit_reached_message)
+      set_title_period_text(session_limit_reached_message)
+      set_timer_text("")
       timer_active = false
       play_media(session_limit_bgm_source_name)
     else
       mode = "short_break"
       time_left = short_break_minutes * 60
-      set_timer_text(short_break_message)
+      set_title_period_text(short_break_message)
       play_alert_sound()
       play_media(break_bgm_source_name)
     end
     session_progress_minutes = 0
-    update_minute_progress_bar()
   else
     stop_media(break_bgm_source_name)
     play_alert_sound()
     mode = "focus"
     time_left = focus_duration_minutes * 60
-    set_timer_text(focus_message)
+    set_title_period_text(focus_message)
     session_progress_minutes = 0
-    update_minute_progress_bar()
   end
   return false
 end
@@ -253,6 +230,7 @@ function script_properties()
   obs.obs_properties_add_button(p, "skip_btn",  "Skip Session", on_skip_timer_button_clicked)
   obs.obs_properties_add_bool(p, "fast_mode", "Fast Mode (Testing)")
   obs.obs_properties_add_text(p, "source_name", "Timer Text Source", obs.OBS_TEXT_DEFAULT)
+  obs.obs_properties_add_text(p, "session_source_name", "Session Text Source", obs.OBS_TEXT_DEFAULT)
   obs.obs_properties_add_text(p, "sound_source_name", "Alert Sound Source", obs.OBS_TEXT_DEFAULT)
   obs.obs_properties_add_text(p, "break_bgm_source_name", "Break BGM Source", obs.OBS_TEXT_DEFAULT)
   obs.obs_properties_add_text(p, "session_limit_bgm_source_name", "Session-Limit Music Source", obs.OBS_TEXT_DEFAULT)
@@ -261,8 +239,6 @@ function script_properties()
   obs.obs_properties_add_int(p, "long_break_minutes",  "Long Break Minutes",  1, 1440, 1)
   obs.obs_properties_add_int(p, "session_limit",       "Session Limit",       1, 100, 1)
   obs.obs_properties_add_text(p, "session_limit_reached_message", "Session-Limit Reached Message", obs.OBS_TEXT_DEFAULT)
-  obs.obs_properties_add_text(p, "progress_bar_source", "Progress Bar Text Source", obs.OBS_TEXT_DEFAULT)
-  obs.obs_properties_add_int(p, "progress_bar_blocks", "Progress Bar Blocks", 1, 100, 1)
   return p
 end
 
@@ -271,6 +247,8 @@ function script_update(data)
   time_multiplier = fast_mode and 60 or 1
 
   source_name                    = obs.obs_data_get_string(data, "source_name")
+  session_source_name            = obs.obs_data_get_string(data, "session_source_name")
+  title_period_source_name       = obs.obs_data_get_string(data, "title_period_source_name")
   sound_source_name              = obs.obs_data_get_string(data, "sound_source_name")
   break_bgm_source_name          = obs.obs_data_get_string(data, "break_bgm_source_name")
   session_limit_bgm_source_name  = obs.obs_data_get_string(data, "session_limit_bgm_source_name")
@@ -279,13 +257,13 @@ function script_update(data)
   long_break_minutes             = obs.obs_data_get_int(data, "long_break_minutes")
   session_limit                  = obs.obs_data_get_int(data, "session_limit")
   session_limit_reached_message  = obs.obs_data_get_string(data, "session_limit_reached_message")
-  progress_bar_source            = obs.obs_data_get_string(data, "progress_bar_source")
-  progress_bar_blocks            = obs.obs_data_get_int(data, "progress_bar_blocks")
 end
 
 function script_defaults(data)
   obs.obs_data_set_default_bool(data, "fast_mode", false)
   obs.obs_data_set_default_string(data, "source_name", source_name)
+  obs.obs_data_set_default_string(data, "session_source_name", session_source_name)
+  obs.obs_data_set_default_string(data, "title_period_source_name", title_period_source_name)
   obs.obs_data_set_default_string(data, "sound_source_name", sound_source_name)
   obs.obs_data_set_default_string(data, "break_bgm_source_name", break_bgm_source_name)
   obs.obs_data_set_default_string(data, "session_limit_bgm_source_name", session_limit_bgm_source_name)
@@ -294,8 +272,7 @@ function script_defaults(data)
   obs.obs_data_set_default_int(data, "long_break_minutes", long_break_minutes)
   obs.obs_data_set_default_int(data, "session_limit", session_limit)
   obs.obs_data_set_default_string(data, "session_limit_reached_message", session_limit_reached_message)
-  obs.obs_data_set_default_string(data, "progress_bar_source", progress_bar_source)
-  obs.obs_data_set_default_int(data, "progress_bar_blocks", progress_bar_blocks)
 end
 
 function script_save(_) end
+
