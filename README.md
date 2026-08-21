@@ -1,8 +1,10 @@
 # Pomodoro Timer for OBS
 
+That project was forked from (PomodoroTimer)[https://github.com/paulTroster/PomodoroTimer].
+
+
 A versatile and fully customizable Pomodoro Timer script built specifically for OBS Studio. This script helps you manage your focus sessions and breaks while streaming or recording, keeping both you and your audience informed about your progress.
 
-<img width="521" alt="Screenshot 2025-04-22 at 21 21 52" src="https://github.com/user-attachments/assets/caafc7e7-2b16-44f5-88d3-4fbb19593ab7" />
 
 ---
 
@@ -24,7 +26,7 @@ A versatile and fully customizable Pomodoro Timer script built specifically for 
   A designated OBS media source plays an alert sound during transitions between focus and break periods.
 
 - **Seamless OBS Integration:**  
-  The script updates a chosen text source in OBS with live timer data and session counts, ensuring your stream is always up-to-date.
+  The script updates chosen text sources in OBS with live timer, session counts and period title, ensuring your stream is always up-to-date.
 
 ---
 
@@ -40,7 +42,7 @@ A versatile and fully customizable Pomodoro Timer script built specifically for 
    Click the **+** button in the Scripts window and select the `pomodoro.lua` file.
 
 4. **Configure the Script:**  
-   - Enter the OBS text source name where the timer should be displayed.
+   - Enter OBS text source names where the timer should be displayed.
    - Specify the media source name for sound alerts.
    - Adjust the focus, short break, and long break durations.
    - Customize the messages for each period.
@@ -88,6 +90,8 @@ https://obsproject.com/forum/resources/pomodoro-pro-timer-for-obs.1859/
 --- 
 
 Usefull resources
+
+https://github.com/paulTroster/PomodoroTimer
 
 https://github.com/obsproject/obs-studio/blob/master/libobs/obs-source.h
 
