@@ -1,0 +1,9 @@
+1.0.1
+
+After fork :
+* Add assets directory and mac file in .gitignore
+* Add new source names to split pomodoro details (session and period title)
+
+1.0.0
+
+Original version from project https://github.com/paulTroster/PomodoroTimer
