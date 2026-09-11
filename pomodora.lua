@@ -8,8 +8,6 @@ local timer_source_name             = "PomodoroTimer"
 local session_source_name           = "PomodoroSession"
 local title_period_source_name      = "PomodoroTitlePeriod"
 local sound_source_name             = "AlertSound"
-local break_bgm_source_name         = "BreakBGM"
-local session_limit_bgm_source_name = "SessionLimitMusic"
 
 local focus_duration_minutes = 25
 local short_break_minutes    = 5
@@ -31,6 +29,7 @@ local time_multiplier = 1
 local timer_active             = false
 local time_left                = focus_duration_minutes * 60
 local session_count            = 0
+local session_count_displayed  = 0
 local cycle_count = 0
 local mode                     = "focus"
 local session_progress_minutes = 0
@@ -115,11 +114,12 @@ local function update_timer()
   if time_left <= 0 then
     if mode == "focus" then
       session_count = session_count + 1
+      session_count_displayed = session_count_displayed + 1
+      
       if session_count >= session_limit and cycle_count >= cycle_limit - 1 then
       	set_title_period_text(session_limit_reached_message)
       	set_timer_text("")
         timer_active = false
-        play_media(session_limit_bgm_source_name)
         return
       elseif session_count >= session_limit then
 	mode = "long_break"
@@ -128,18 +128,15 @@ local function update_timer()
 	session_count = 0
 	set_title_period_text(long_break_message)
 	play_alert_sound()
-	play_media(break_bgm_source_name)
 	session_progress_minutes = 0
       else
         mode = "short_break"
         time_left = short_break_minutes * 60
         set_title_period_text(short_break_message)
         play_alert_sound()
-        play_media(break_bgm_source_name)
         session_progress_minutes = 0
       end
     else
-      stop_media(break_bgm_source_name)
       play_alert_sound()
       mode = "focus"
       time_left = focus_duration_minutes * 60
@@ -155,7 +152,7 @@ local function update_timer()
     ))
     set_title_period_text(focus_message)
     set_session_text(string.format(
-      "POMO %d/%d", session_count+1, session_limit
+      "POMO %d/%d", session_count_displayed + 1, session_limit * cycle_limit
     ))
   elseif mode == "long_break" then
     local m, s = math.floor(time_left/60), time_left%60
@@ -192,6 +189,7 @@ function stop_timer()
   -- full reset
   time_left = focus_duration_minutes * 60
   session_count = 0
+  session_count_displayed = 0
   cycle_count = 0
   session_progress_minutes = 0
   local m, s = focus_duration_minutes, 0
@@ -200,7 +198,7 @@ function stop_timer()
   ))
   set_title_period_text(focus_message)
   set_session_text(string.format(
-    "POMO 1/%d", session_limit
+    "POMO 1/%d", session_limit * cycle_limit
   ))
 end
 
@@ -214,28 +212,26 @@ local function on_stop_button_clicked()   stop_timer()  return false end
 local function on_skip_timer_button_clicked()
   if mode == "focus" then
     session_count = session_count + 1
+    session_count_displayed = session_count_displayed + 1
+    
     if session_count >= session_limit and cycle_count >= cycle_limit - 1 then
       set_title_period_text(session_limit_reached_message)
       set_timer_text("")
       timer_active = false
-      play_media(session_limit_bgm_source_name)
     elseif session_count >= session_limit then
       cycle_count = cycle_count + 1
       session_count = 0
       mode = "long_break"
       time_left = long_break_minutes * 60
       set_title_period_text(long_break_message)
-      play_media(break_bgm_source_name)
     else
       mode = "short_break"
       time_left = short_break_minutes * 60
       set_title_period_text(short_break_message)
       play_alert_sound()
-      play_media(break_bgm_source_name)
     end
     session_progress_minutes = 0
   else
-    stop_media(break_bgm_source_name)
     play_alert_sound()
     mode = "focus"
     time_left = focus_duration_minutes * 60
@@ -268,8 +264,6 @@ function script_properties()
   obs.obs_properties_add_text(p, "timer_source_name", "Timer Text Source", obs.OBS_TEXT_DEFAULT)
   obs.obs_properties_add_text(p, "session_source_name", "Session Text Source", obs.OBS_TEXT_DEFAULT)
   obs.obs_properties_add_text(p, "sound_source_name", "Alert Sound Source", obs.OBS_TEXT_DEFAULT)
-  obs.obs_properties_add_text(p, "break_bgm_source_name", "Break BGM Source", obs.OBS_TEXT_DEFAULT)
-  obs.obs_properties_add_text(p, "session_limit_bgm_source_name", "Session-Limit Music Source", obs.OBS_TEXT_DEFAULT)
   obs.obs_properties_add_int(p, "focus_duration",      "Focus Minutes",       1, 1440, 1)
   obs.obs_properties_add_int(p, "short_break_minutes", "Short Break Minutes", 1, 1440, 1)
   obs.obs_properties_add_int(p, "long_break_minutes",  "Long Break Minutes",  1, 1440, 1)
@@ -287,8 +281,6 @@ function script_update(data)
   session_source_name            = obs.obs_data_get_string(data, "session_source_name")
   title_period_source_name       = obs.obs_data_get_string(data, "title_period_source_name")
   sound_source_name              = obs.obs_data_get_string(data, "sound_source_name")
-  break_bgm_source_name          = obs.obs_data_get_string(data, "break_bgm_source_name")
-  session_limit_bgm_source_name  = obs.obs_data_get_string(data, "session_limit_bgm_source_name")
   focus_duration_minutes         = obs.obs_data_get_int(data, "focus_duration")
   short_break_minutes            = obs.obs_data_get_int(data, "short_break_minutes")
   long_break_minutes             = obs.obs_data_get_int(data, "long_break_minutes")
@@ -303,8 +295,6 @@ function script_defaults(data)
   obs.obs_data_set_default_string(data, "session_source_name", session_source_name)
   obs.obs_data_set_default_string(data, "title_period_source_name", title_period_source_name)
   obs.obs_data_set_default_string(data, "sound_source_name", sound_source_name)
-  obs.obs_data_set_default_string(data, "break_bgm_source_name", break_bgm_source_name)
-  obs.obs_data_set_default_string(data, "session_limit_bgm_source_name", session_limit_bgm_source_name)
   obs.obs_data_set_default_int(data, "focus_duration", focus_duration_minutes)
   obs.obs_data_set_default_int(data, "short_break_minutes", short_break_minutes)
   obs.obs_data_set_default_int(data, "long_break_minutes", long_break_minutes)
