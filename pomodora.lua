@@ -8,6 +8,7 @@ local timer_source_name             = "PomodoroTimer"
 local session_source_name           = "PomodoroSession"
 local title_period_source_name      = "PomodoroTitlePeriod"
 local sound_source_name             = "AlertSound"
+local victory_fanfare_source_name   = "VictoryFanfare"
 
 local focus_duration_minutes = 25
 local short_break_minutes    = 5
@@ -88,6 +89,10 @@ local function stop_media(name)
   obs.obs_source_release(s)
 end
 
+local function play_victory_fanfare()
+  play_media(victory_fanfare_source_name)
+end
+
 local function play_alert_sound()
   play_media(sound_source_name)
 end
@@ -120,6 +125,7 @@ local function update_timer()
       	set_title_period_text(session_limit_reached_message)
       	set_timer_text("")
         timer_active = false
+	play_victory_fanfare()
         return
       elseif session_count >= session_limit then
 	mode = "long_break"
@@ -218,6 +224,7 @@ local function on_skip_timer_button_clicked()
       set_title_period_text(session_limit_reached_message)
       set_timer_text("")
       timer_active = false
+      play_victory_fanfare()
     elseif session_count >= session_limit then
       cycle_count = cycle_count + 1
       session_count = 0
@@ -257,13 +264,14 @@ end
 function script_properties()
   local p = obs.obs_properties_create()
   obs.obs_properties_add_button(p, "start_btn", "Start Timer", on_start_button_clicked)
-  obs.obs_properties_add_button(p, "pause_btn",  "Pause Timer",  on_pause_button_clicked)
+  obs.obs_properties_add_button(p, "pause_btn",  "Pause / Resume Timer",  on_pause_button_clicked)
   obs.obs_properties_add_button(p, "stop_btn",  "Stop Timer",  on_stop_button_clicked)
   obs.obs_properties_add_button(p, "skip_btn",  "Skip Session", on_skip_timer_button_clicked)
   obs.obs_properties_add_bool(p, "fast_mode", "Fast Mode (Testing)")
   obs.obs_properties_add_text(p, "timer_source_name", "Timer Text Source", obs.OBS_TEXT_DEFAULT)
   obs.obs_properties_add_text(p, "session_source_name", "Session Text Source", obs.OBS_TEXT_DEFAULT)
   obs.obs_properties_add_text(p, "sound_source_name", "Alert Sound Source", obs.OBS_TEXT_DEFAULT)
+  obs.obs_properties_add_text(p, "victory_fanfare_source_name", "Victory Fanfare Sound Source", obs.OBS_TEXT_DEFAULT)
   obs.obs_properties_add_int(p, "focus_duration",      "Focus Minutes",       1, 1440, 1)
   obs.obs_properties_add_int(p, "short_break_minutes", "Short Break Minutes", 1, 1440, 1)
   obs.obs_properties_add_int(p, "long_break_minutes",  "Long Break Minutes",  1, 1440, 1)
@@ -281,6 +289,7 @@ function script_update(data)
   session_source_name            = obs.obs_data_get_string(data, "session_source_name")
   title_period_source_name       = obs.obs_data_get_string(data, "title_period_source_name")
   sound_source_name              = obs.obs_data_get_string(data, "sound_source_name")
+  victory_fanfare_source_name    = obs.obs_data_get_string(data, "victory_fanfare_source_name")
   focus_duration_minutes         = obs.obs_data_get_int(data, "focus_duration")
   short_break_minutes            = obs.obs_data_get_int(data, "short_break_minutes")
   long_break_minutes             = obs.obs_data_get_int(data, "long_break_minutes")
@@ -295,6 +304,7 @@ function script_defaults(data)
   obs.obs_data_set_default_string(data, "session_source_name", session_source_name)
   obs.obs_data_set_default_string(data, "title_period_source_name", title_period_source_name)
   obs.obs_data_set_default_string(data, "sound_source_name", sound_source_name)
+  obs.obs_data_set_default_string(data, "victory_fanfare_source_name", victory_fanfare_source_name)
   obs.obs_data_set_default_int(data, "focus_duration", focus_duration_minutes)
   obs.obs_data_set_default_int(data, "short_break_minutes", short_break_minutes)
   obs.obs_data_set_default_int(data, "long_break_minutes", long_break_minutes)
