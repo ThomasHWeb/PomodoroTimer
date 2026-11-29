@@ -6,8 +6,8 @@ unit tests:
   stage: tests
   image: alpine:3.24.4
   before_script:
-    - apk add --no-cache lua5.4 luarocks
-    - luarocks install busted
+    - apk add --no-cache lua5.4 luarocks5.4
+    - luarocks-5.4 install busted
   script:
     - busted pomodoro.test.lua
 
