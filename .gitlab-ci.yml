@@ -1,0 +1,43 @@
+stages:
+  - tests
+  - deploy
+
+unit tests:
+  stage: alphine:3.24.4
+  before_script:
+    - apk add --no-cache lua5.4 luarocks
+    - luarocks install busted
+  script:
+    - busted pomodoro.test.lua
+
+
+1 build project:
+  stage: deploy
+  image: alpine:3.24.4
+  before_script:
+    - apk add --no-cache zip
+  script:
+    - mkdir obs-pomodoro-${CI_PIPELINE_ID}
+    - cp ./pomodoro.lua ./obs-pomodoro-${CI_PIPELINE_ID}/
+    - cp ./obs_pomodoro.lua ./obs-pomodoro-${CI_PIPELINE_ID}/
+    - zip -r obs-pomodoro.zip ./obs-pomodoro-${CI_PIPELINE_ID}/
+  artifacts:
+    expire_in: 10 minutes
+    paths:
+      - obs-pomodoro.zip
+  only:
+    - main
+
+2 publish:
+  stage: deploy
+  image: curlimages/curl:latest
+  needs: ["1 build project"]
+  script:
+    - |
+      VERSION=${NEW_TAG_VERSION}
+      curl -v --location \
+        --header "PRIVATE-TOKEN: $ACCESS_TOKEN" \
+        --upload-file obs-pomodoro.zip \
+        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/obs-pomodoro/${VERSION}/obs-pomodoro.zip"
+  only:
+    - main

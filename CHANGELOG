@@ -1,8 +1,21 @@
+# CHANGELOG
+
+1.1.0
+
+* Add/Remove additional sessions
+* Add 1 minute to timer
+* Fix missing source name field for Focus/Pause label
+* Add CI/CD definition
+* Restructure project
+* Add unit tests
+
+
 1.0.1
 
 After fork :
 * Add assets directory and mac file in .gitignore
 * Add new source names to split pomodoro details (session and period title)
+
 
 1.0.0
 
