@@ -36,10 +36,9 @@ unit tests:
   needs: ["1 build project"]
   script:
     - |
-      VERSION=${NEW_TAG_VERSION}
       curl -v --location \
         --header "PRIVATE-TOKEN: $ACCESS_TOKEN" \
         --upload-file obs-pomodoro.zip \
-        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/obs-pomodoro/${VERSION}/obs-pomodoro.zip"
+        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/obs-pomodoro/${CI_PIPELINE_ID}/obs-pomodoro.zip"
   only:
     - main
