@@ -4,10 +4,9 @@ stages:
 
 unit tests:
   stage: tests
-  image: alpine:3.24.4
+  image: alpine:3.18
   before_script:
-    - apk add --no-cache lua5.4 luarocks5.4
-    - ar rcs /usr/lib/librt.a
+    - apk add --no-cache lua5.4 luarocks5.4 librt
     - luarocks-5.4 install busted
   script:
     - busted test/*.test.lua
