@@ -3,7 +3,8 @@ stages:
   - deploy
 
 unit tests:
-  stage: alphine:3.24.4
+  stage: tests
+  image: alpine:3.24.4
   before_script:
     - apk add --no-cache lua5.4 luarocks
     - luarocks install busted
