@@ -7,7 +7,7 @@ unit tests:
   image: alpine:3.24.4
   before_script:
     - apk add --no-cache lua5.4 luarocks5.4
-    - ln -s /usr/lib/libc.so /usr/lib/librt.so
+    - ar rcs /usr/lib/librt.a
     - luarocks-5.4 install busted
   script:
     - busted test/*.test.lua
